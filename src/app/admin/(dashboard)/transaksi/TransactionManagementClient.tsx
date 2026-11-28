@@ -25,6 +25,11 @@ import {
   Truck,
   XCircle,
   RotateCcw,
+  FileDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/utils';
 import { useToast } from '@/context/AdminToastContext';
@@ -81,6 +86,10 @@ export default function TransactionManagementClient({
   const [categories, setCategories] = useState<CategoryOption[]>(initialCategories);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Modal State: Create Transaction
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -499,16 +508,146 @@ export default function TransactionManagementClient({
       year: 'numeric',
     });
 
+  const escapeHtml = (s: string) =>
+    s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
   // Filtered transactions
   const filtered = transactions.filter((t) => {
     const matchSearch =
       t.invoiceNumber.toLowerCase().includes(search.toLowerCase()) ||
-      t.items.some((it) => it.productName.toLowerCase().includes(search.toLowerCase()) || it.productSku.toLowerCase().includes(search.toLowerCase()));
+      t.items.some(
+        (it) =>
+          it.productName.toLowerCase().includes(search.toLowerCase()) ||
+          it.productSku.toLowerCase().includes(search.toLowerCase())
+      );
 
     const matchStatus = statusFilter === 'ALL' || t.orderStatus === statusFilter;
 
     return matchSearch && matchStatus;
   });
+
+  // Pagination calculation
+  const totalItems = filtered.length;
+  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalItems / pageSize)) : 1;
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedTransactions =
+    pageSize > 0
+      ? filtered.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize)
+      : filtered;
+
+  // Download Rekap PDF
+  const handleDownloadPdf = () => {
+    const statusLabelMap: Record<string, string> = {
+      PROCESSING: 'Diproses',
+      DELIVERING: 'Sedang Dikirim',
+      COMPLETED: 'Selesai',
+      CANCELLED: 'Dibatalkan',
+    };
+
+    const filteredOmset = filtered.reduce((acc, t) => acc + t.totalAmount, 0);
+    const filteredPaid = filtered
+      .filter((t) => t.paymentStatus === 'PAID')
+      .reduce((acc, t) => acc + t.totalAmount, 0);
+    const filteredCompleted = filtered.filter((t) => t.orderStatus === 'COMPLETED').length;
+    const filteredPcs = filtered.reduce(
+      (acc, t) => acc + t.items.reduce((sum, it) => sum + it.quantity, 0),
+      0
+    );
+
+    const rows = filtered
+      .map((tx, idx) => {
+        const itemsText = tx.items
+          .map(
+            (it) =>
+              `${escapeHtml(it.productName)} (${escapeHtml(it.productSku)}) × ${it.quantity}`
+          )
+          .join('<br/>');
+
+        return `<tr>
+          <td class="c">${idx + 1}</td>
+          <td><b>${escapeHtml(tx.invoiceNumber)}</b></td>
+          <td>${formatDate(tx.transactionDate)}</td>
+          <td>${tx.deliveryDate ? formatDate(tx.deliveryDate) : '-'}</td>
+          <td>${itemsText}</td>
+          <td>${escapeHtml(tx.paymentMethod)} (${escapeHtml(tx.paymentStatus)})</td>
+          <td>${escapeHtml(statusLabelMap[tx.orderStatus] || tx.orderStatus)}</td>
+          <td class="r"><b>${formatRupiah(tx.totalAmount)}</b></td>
+        </tr>`;
+      })
+      .join('');
+
+    const summaryRows: [string, string][] = [
+      ['Total Transaksi Penjualan', `${filtered.length} Pesanan`],
+      ['Total Rangkaian Standing Flower Terjual', `${filteredPcs} Rangkaian`],
+      ['Total Pesanan Selesai (Completed)', `${filteredCompleted} Pesanan`],
+      ['Total Pembayaran Lunas (PAID)', formatRupiah(filteredPaid)],
+      ['Total Omset Penjualan', formatRupiah(filteredOmset)],
+    ];
+
+    const html = `<!doctype html><html><head><meta charset="utf-8" />
+      <title>Rekap Transaksi Penjualan - Aurvella Florist</title>
+      <style>
+        body{font-family:Arial,sans-serif;color:#2D2527;padding:32px;font-size:12px}
+        h1{font-size:20px;margin:0 0 4px}
+        p{margin:0 0 16px;color:#7A6D72}
+        table{width:100%;border-collapse:collapse;margin-bottom:24px}
+        th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}
+        th{background:#f4eef0}
+        .r{text-align:right;white-space:nowrap}
+        .c{text-align:center}
+        .sum td:first-child{width:60%}
+        tfoot td{background:#faf6f8;font-weight:bold}
+      </style></head><body>
+      <h1>Rekap Transaksi Penjualan - Aurvella Florist</h1>
+      <p>Dicetak pada ${new Date().toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      })}</p>
+      <table class="sum">${summaryRows
+        .map(([l, v]) => `<tr><td>${l}</td><td class="r"><b>${v}</b></td></tr>`)
+        .join('')}</table>
+      <table>
+        <thead>
+          <tr>
+            <th class="c">No</th>
+            <th>No. Invoice</th>
+            <th>Tgl Pesanan</th>
+            <th>Tgl Pengiriman</th>
+            <th>Rincian Produk Standing Flower</th>
+            <th>Pembayaran</th>
+            <th>Status</th>
+            <th class="r">Total Nilai</th>
+          </tr>
+        </thead>
+        <tbody>${rows || '<tr><td colspan="8" class="c">Belum ada data transaksi.</td></tr>'}</tbody>
+        ${
+          filtered.length > 0
+            ? `<tfoot><tr><td colspan="7" class="r">TOTAL OMSET PENJUALAN</td><td class="r">${formatRupiah(
+                filteredOmset
+              )}</td></tr></tfoot>`
+            : ''
+        }
+      </table>
+      <script>window.onload=function(){window.print()}</script>
+      </body></html>`;
+
+    const w = window.open('', '_blank');
+    if (!w) {
+      showToast.error(
+        'Gagal Membuka Laporan PDF',
+        'Izinkan pop-up pada browser untuk mengunduh rekap PDF.'
+      );
+      return;
+    }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  };
 
   return (
     <div className="space-y-8">
@@ -522,7 +661,7 @@ export default function TransactionManagementClient({
             Data Transaksi &amp; Penjualan
           </h1>
           <p className="text-xs sm:text-sm text-[#7A6D72] mt-1">
-            Kelola transaksi masuk, alur status pesanan, dan unduh rekap Excel.
+            Kelola transaksi masuk, alur status pesanan, dan unduh rekap Excel atau PDF.
           </p>
         </div>
 
@@ -540,6 +679,16 @@ export default function TransactionManagementClient({
               <Download className="w-4 h-4 text-[#1E7E34]" />
             )}
             <span>Download Rekap Excel</span>
+          </button>
+
+          {/* Download PDF Button */}
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-[#B83253] bg-[#FFF0F4] border border-[#B83253]/30 hover:bg-[#FDE2E8] shadow-sm transition-all hover:scale-[1.02]"
+          >
+            <FileDown className="w-4 h-4 text-[#B83253]" />
+            <span>Download Rekap PDF</span>
           </button>
 
           {/* Input Transaksi Button */}
@@ -626,7 +775,10 @@ export default function TransactionManagementClient({
             type="text"
             placeholder="Cari No. Invoice, Nama Produk, atau SKU..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8D9DC] text-xs focus:outline-none focus:border-[#B83253]"
           />
         </div>
@@ -634,7 +786,10 @@ export default function TransactionManagementClient({
         <div className="flex items-center gap-2">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="px-3.5 py-2.5 rounded-xl border border-[#E8D9DC] text-xs bg-white focus:outline-none focus:border-[#B83253]"
           >
             <option value="ALL">Semua Status Pesanan</option>
@@ -661,14 +816,14 @@ export default function TransactionManagementClient({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F5E6EA]">
-              {filtered.length === 0 ? (
+              {paginatedTransactions.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center py-12 text-[#8A7E82]">
                     Belum ada data transaksi yang sesuai pencarian.
                   </td>
                 </tr>
               ) : (
-                filtered.map((tx) => (
+                paginatedTransactions.map((tx) => (
                   <tr key={tx.id} className="hover:bg-[#FFF8FA] transition-colors">
                     {/* Invoice & Date */}
                     <td className="py-3 px-4 whitespace-nowrap">
@@ -845,6 +1000,127 @@ export default function TransactionManagementClient({
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination Footer Controls */}
+        <div className="p-4 border-t border-[#F0E4E7] bg-[#FAF8F8] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B5E63]">
+          {/* Left: Info & Rows per page selector */}
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              Menampilkan{' '}
+              <strong className="text-[#2D2527]">
+                {totalItems === 0
+                  ? 0
+                  : pageSize > 0
+                  ? `${(safeCurrentPage - 1) * pageSize + 1} - ${Math.min(
+                      safeCurrentPage * pageSize,
+                      totalItems
+                    )}`
+                  : `1 - ${totalItems}`}
+              </strong>{' '}
+              dari <strong className="text-[#2D2527]">{totalItems}</strong> transaksi
+            </span>
+
+            <div className="flex items-center gap-1.5 border-l border-gray-300 pl-3">
+              <span>Baris per halaman:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="px-2 py-1 rounded-lg border border-gray-300 bg-white text-xs font-semibold focus:outline-none focus:border-[#B83253]"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+                <option value={0}>Semua ({totalItems})</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Right: Page Buttons */}
+          {totalPages > 1 && pageSize > 0 && (
+            <div className="flex items-center gap-1">
+              {/* First Page */}
+              <button
+                type="button"
+                onClick={() => setCurrentPage(1)}
+                disabled={safeCurrentPage === 1}
+                className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Pertama"
+              >
+                <ChevronsLeft className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Prev Page */}
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safeCurrentPage === 1}
+                className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Sebelumnya"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Page Number Chips */}
+              <div className="flex items-center gap-1 px-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter((p) => {
+                    return (
+                      p === 1 ||
+                      p === totalPages ||
+                      Math.abs(p - safeCurrentPage) <= 2
+                    );
+                  })
+                  .map((p, idx, arr) => {
+                    const prevP = arr[idx - 1];
+                    const hasGap = prevP && p - prevP > 1;
+
+                    return (
+                      <React.Fragment key={p}>
+                        {hasGap && <span className="px-1 text-gray-400">...</span>}
+                        <button
+                          type="button"
+                          onClick={() => setCurrentPage(p)}
+                          className={`w-7 h-7 rounded-lg font-bold text-xs transition-all ${
+                            p === safeCurrentPage
+                              ? 'bg-[#B83253] text-white shadow-xs'
+                              : 'bg-white hover:bg-gray-100 border border-gray-200 text-[#4A3E42]'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+              </div>
+
+              {/* Next Page */}
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safeCurrentPage === totalPages}
+                className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Berikutnya"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Last Page */}
+              <button
+                type="button"
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={safeCurrentPage === totalPages}
+                className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Terakhir"
+              >
+                <ChevronsRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
