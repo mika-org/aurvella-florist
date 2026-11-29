@@ -63,37 +63,38 @@ export const FINANCE_TYPE_LABEL: Record<FinanceType, string> = {
 
 const JUTA = 1_000_000;
 
-export type StatusLevel = 'SANGAT_BAIK' | 'BAIK' | 'KURANG_BAIK' | 'AMAN' | 'OVER';
+export type StatusLevel = 'SANGAT_BAIK' | 'BAIK' | 'CUKUP' | 'KURANG_BAIK' | 'AMAN' | 'OVER';
 
 export interface StatusResult {
   level: StatusLevel;
   label: string;
 }
 
-/** Omset: >=100jt sangat baik, >=50jt baik, selebihnya kurang baik. */
+/** Omset: >100jt sangat baik, >=50jt (50-100jt) baik, <50jt kurang baik. */
 export function omsetStatus(v: number): StatusResult {
-  if (v >= 100 * JUTA) return { level: 'SANGAT_BAIK', label: 'SANGAT BAIK' };
+  if (v > 100 * JUTA) return { level: 'SANGAT_BAIK', label: 'SANGAT BAIK' };
   if (v >= 50 * JUTA) return { level: 'BAIK', label: 'BAIK' };
   return { level: 'KURANG_BAIK', label: 'KURANG BAIK' };
 }
 
-/** Nett profit: >=25jt sangat baik, >=15jt baik, selebihnya (<15jt) kurang baik. */
+/** Nett profit: >25jt sangat baik, >=15jt baik, 10-15jt cukup, <10jt kurang baik. */
 export function netProfitStatus(v: number): StatusResult {
-  if (v >= 25 * JUTA) return { level: 'SANGAT_BAIK', label: 'SANGAT BAIK' };
+  if (v > 25 * JUTA) return { level: 'SANGAT_BAIK', label: 'SANGAT BAIK' };
   if (v >= 15 * JUTA) return { level: 'BAIK', label: 'BAIK' };
+  if (v >= 10 * JUTA) return { level: 'CUKUP', label: 'CUKUP' };
   return { level: 'KURANG_BAIK', label: 'KURANG BAIK' };
 }
 
-/** Saldo: >50jt aman, >=20jt baik, selebihnya kurang baik. */
+/** Saldo: >50jt aman, >=20jt baik, <20jt kurang baik. */
 export function balanceStatus(v: number): StatusResult {
   if (v > 50 * JUTA) return { level: 'AMAN', label: 'AMAN' };
   if (v >= 20 * JUTA) return { level: 'BAIK', label: 'BAIK' };
   return { level: 'KURANG_BAIK', label: 'KURANG BAIK' };
 }
 
-/** Pengeluaran: <10jt sangat baik, 10-50jt kurang baik, >50jt over. */
+/** Pengeluaran: <10jt sangat baik, 10-20jt kurang baik, >20jt over. */
 export function expenseStatus(v: number): StatusResult {
-  if (v > 50 * JUTA) return { level: 'OVER', label: 'OVER' };
+  if (v > 20 * JUTA) return { level: 'OVER', label: 'OVER' };
   if (v >= 10 * JUTA) return { level: 'KURANG_BAIK', label: 'KURANG BAIK' };
   return { level: 'SANGAT_BAIK', label: 'SANGAT BAIK' };
 }
