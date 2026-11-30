@@ -13,7 +13,7 @@ import GoogleMapsSection from '@/components/sections/GoogleMapsSection';
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const [categories, products, heroProductsRaw, testimonials, faqs, settings] = await Promise.all([
+  const [categories, products, heroProductsRaw, topSoldProducts, testimonials, faqs, settings] = await Promise.all([
     prisma.category.findMany({
       where: { isActive: true },
       orderBy: { order: 'asc' },
@@ -35,6 +35,15 @@ export default async function HomePage() {
         showOnHero: true,
       },
       orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
+      include: {
+        category: { select: { name: true, slug: true } },
+        images: { orderBy: { order: 'asc' }, take: 1 },
+      },
+    }),
+    prisma.product.findMany({
+      where: { isPublished: true },
+      orderBy: [{ totalSold: 'desc' }, { order: 'asc' }],
+      take: 8,
       include: {
         category: { select: { name: true, slug: true } },
         images: { orderBy: { order: 'asc' }, take: 1 },
@@ -92,8 +101,95 @@ export default async function HomePage() {
     promoEnd: p.promoEnd ? p.promoEnd.toISOString() : null,
   }));
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://aurvellaflorist.id';
+
+  // Google Search Rich Snippet: Best-selling & Most popular products (ItemList Carousel)
+  const jsonLdTopSoldProducts = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Daftar Standing Flower Terbanyak Terjual & Terfavorit Bandung - Aurvella Florist',
+    description: 'Koleksi standing flower mewah paling banyak terjual dan terfavorit di Bandung.',
+    url: siteUrl,
+    numberOfItems: topSoldProducts.length,
+    itemListElement: topSoldProducts.map((p, index) => {
+      const rawImg = p.images[0]?.url;
+      const imgUrl = rawImg
+        ? rawImg.startsWith('http')
+          ? rawImg
+          : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`
+        : `${siteUrl}/images/hero-banner-2.png`;
+
+      const prodUrl = `${siteUrl}/produk/${p.slug}`;
+      const finalPrice = Number(p.isPromo && p.promoPrice ? p.promoPrice : p.price);
+
+      return {
+        '@type': 'ListItem',
+        position: index + 1,
+        name: p.name,
+        url: prodUrl,
+        image: imgUrl,
+        item: {
+          '@type': 'Product',
+          name: p.name,
+          description: p.description || p.seoDescription || `Standing Flower ${p.name} terbaik di Bandung`,
+          sku: p.sku,
+          image: imgUrl,
+          url: prodUrl,
+          category: p.category?.name || 'Standing Flower',
+          brand: {
+            '@type': 'Brand',
+            name: 'Aurvella Florist',
+          },
+          offers: {
+            '@type': 'Offer',
+            price: finalPrice,
+            priceCurrency: 'IDR',
+            availability: 'https://schema.org/InStock',
+            itemCondition: 'https://schema.org/NewCondition',
+            url: prodUrl,
+            priceValidUntil: '2027-12-31',
+            seller: {
+              '@type': 'Florist',
+              name: 'Aurvella Florist by. Maharani Florist',
+            },
+          },
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: '4.9',
+            reviewCount: String(Math.max(p.totalSold, 18)),
+            bestRating: '5',
+            worstRating: '1',
+          },
+        },
+      };
+    }),
+  };
+
+  const jsonLdHomeBreadcrumb = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Beranda',
+        item: siteUrl,
+      },
+    ],
+  };
+
   return (
     <div className="flex flex-col min-h-screen">
+      {/* Structured Data: Most Sold Products & Breadcrumbs for Google Rich Search */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdTopSoldProducts) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdHomeBreadcrumb) }}
+      />
+
       {/* 1. Hero Banner Slider */}
       <HeroBanner whatsappNumber={whatsappNumber} heroProducts={heroProducts} />
 

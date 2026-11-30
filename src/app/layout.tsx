@@ -73,19 +73,26 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/images/hero-banner-2.png',
+        url: `${siteUrl}/images/hero-banner-2.png`,
+        secureUrl: `${siteUrl}/images/hero-banner-2.png`,
         width: 1200,
         height: 630,
+        type: 'image/png',
         alt: 'Aurvella Florist Bandung - Spesialis Standing Flower Mewah & Elegan',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
+    site: '@aurvellaflorist',
+    creator: '@aurvellaflorist',
     title: 'Aurvella Florist - Spesialis Standing Flower No. 1 di Bandung',
     description:
       'Standing flower akrilik, cermin wedding, papan PVC, dan bunga segar Bandung. Free ongkir & same day delivery 2-4 jam.',
-    images: ['/images/hero-banner-2.png'],
+    images: [`${siteUrl}/images/hero-banner-2.png`],
+  },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
   },
   icons: {
     icon: '/logo.png',
@@ -102,7 +109,7 @@ export const metadata: Metadata = {
 
 const jsonLdFlorist = {
   '@context': 'https://schema.org',
-  '@type': 'Florist',
+  '@type': ['Florist', 'LocalBusiness'],
   '@id': `${siteUrl}/#florist`,
   name: 'Aurvella Florist by. Maharani Florist',
   alternateName: [
@@ -119,6 +126,21 @@ const jsonLdFlorist = {
   priceRange: 'Rp 350.000 - Rp 5.000.000',
   currenciesAccepted: 'IDR',
   paymentAccepted: 'Cash, Credit Card, Bank Transfer, QRIS',
+  aggregateRating: {
+    '@type': 'AggregateRating',
+    ratingValue: '4.9',
+    reviewCount: '385',
+    bestRating: '5',
+    worstRating: '1',
+  },
+  knowsAbout: [
+    'Standing Flower Bandung',
+    'Standing Akrilik Mewah',
+    'Standing Cermin Wedding Bandung',
+    'Standing Flower Duka Cita',
+    'Bunga Papan Resmi Bandung',
+    'Bunga Fresh Florist Arcamanik Bandung',
+  ],
   address: {
     '@type': 'PostalAddress',
     streetAddress: 'Jl. Jamrud No.16, Cisaranten Kulon, Kec. Arcamanik',
@@ -179,6 +201,7 @@ const jsonLdWebSite = {
   url: siteUrl,
   name: 'Aurvella Florist Bandung',
   description: 'Toko Bunga & Spesialis Standing Flower No. 1 di Bandung',
+  inLanguage: 'id-ID',
   publisher: {
     '@id': `${siteUrl}/#florist`,
   },

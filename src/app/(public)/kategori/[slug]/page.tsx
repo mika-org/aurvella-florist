@@ -16,7 +16,7 @@ export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://aurvellaflorist.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://aurvellaflorist.id';
   const category = await prisma.category.findUnique({
     where: { slug },
   });
@@ -27,7 +27,10 @@ export async function generateMetadata({
   const description =
     category.description ||
     `Koleksi ${category.name} eksklusif di Bandung dengan pengiriman cepat, jaminan bunga segar, dan gratis ongkir area Kota Bandung dan sekitarnya.`;
-  const imageUrl = category.image || `${siteUrl}/images/categories/standing-acrylic.png`;
+  const rawImage = category.image || '/images/categories/standing-acrylic.png';
+  const imageUrl = rawImage.startsWith('http')
+    ? rawImage
+    : `${siteUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
 
   return {
     title,
@@ -53,6 +56,8 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
+      site: '@aurvellaflorist',
+      creator: '@aurvellaflorist',
       title,
       description,
       images: [imageUrl],
@@ -94,7 +99,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     promoEnd: p.promoEnd ? p.promoEnd.toISOString() : null,
   }));
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://aurvellaflorist.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://aurvellaflorist.id';
 
   const jsonLdCategory = {
     '@context': 'https://schema.org',
@@ -104,12 +109,22 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     url: `${siteUrl}/kategori/${category.slug}`,
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: category.products.map((p, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        url: `${siteUrl}/produk/${p.slug}`,
-        name: p.name,
-      })),
+      itemListElement: category.products.map((p, index) => {
+        const rawImg = p.images[0]?.url;
+        const imgUrl = rawImg
+          ? rawImg.startsWith('http')
+            ? rawImg
+            : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`
+          : `${siteUrl}/images/hero-banner-2.png`;
+
+        return {
+          '@type': 'ListItem',
+          position: index + 1,
+          url: `${siteUrl}/produk/${p.slug}`,
+          name: p.name,
+          image: imgUrl,
+        };
+      }),
     },
   };
 

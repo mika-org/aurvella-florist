@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { Sparkles, SlidersHorizontal } from 'lucide-react';
 
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://aurvellaflorist.id';
+
 export const metadata: Metadata = {
   title: 'Katalog Standing Flower & Karangan Bunga Bandung | Aurvella Florist',
   description:
@@ -18,9 +20,20 @@ export const metadata: Metadata = {
     title: 'Katalog Standing Flower & Karangan Bunga Bandung - Aurvella Florist',
     description:
       'Koleksi terlengkap standing flower akrilik, cermin wedding, PVC, fresh flower, dan bunga papan duka cita di Bandung. Gratis ongkir & garansi bunga segar.',
-    url: 'https://aurvellaflorist.com/produk',
+    url: `${siteUrl}/produk`,
+    siteName: 'Aurvella Florist Bandung',
+    locale: 'id_ID',
     type: 'website',
-    images: ['/images/hero-banner-2.png'],
+    images: [`${siteUrl}/images/hero-banner-2.png`],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    site: '@aurvellaflorist',
+    creator: '@aurvellaflorist',
+    title: 'Katalog Standing Flower & Karangan Bunga Bandung | Aurvella Florist',
+    description:
+      'Koleksi standing flower akrilik modern, cermin wedding, foam PVC, fresh flower, dan bunga papan duka cita resmi Bandung.',
+    images: [`${siteUrl}/images/hero-banner-2.png`],
   },
 };
 
@@ -54,6 +67,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   if (sortOption === 'price_asc') orderBy = { price: 'asc' };
   else if (sortOption === 'price_desc') orderBy = { price: 'desc' };
   else if (sortOption === 'newest') orderBy = { createdAt: 'desc' };
+  else if (sortOption === 'terlaris' || sortOption === 'popular') orderBy = { totalSold: 'desc' };
 
   const [products, categories, settings] = await Promise.all([
     prisma.product.findMany({
@@ -85,8 +99,64 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     promoEnd: p.promoEnd ? p.promoEnd.toISOString() : null,
   }));
 
+  const jsonLdCatalog = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Katalog Standing Flower & Karangan Bunga Bandung',
+    description: 'Koleksi standing flower mewah, standing akrilik, dan karangan bunga resmi di Bandung.',
+    url: `${siteUrl}/produk`,
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: products.slice(0, 24).map((p, index) => {
+        const rawImg = p.images[0]?.url;
+        const imgUrl = rawImg
+          ? rawImg.startsWith('http')
+            ? rawImg
+            : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`
+          : `${siteUrl}/images/hero-banner-2.png`;
+
+        return {
+          '@type': 'ListItem',
+          position: index + 1,
+          name: p.name,
+          url: `${siteUrl}/produk/${p.slug}`,
+          image: imgUrl,
+        };
+      }),
+    },
+  };
+
+  const jsonLdBreadcrumb = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Beranda',
+        item: siteUrl,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Katalog Produk',
+        item: `${siteUrl}/produk`,
+      },
+    ],
+  };
+
   return (
     <div className="py-12 bg-[#FAF8F8] min-h-screen">
+      {/* Structured Data for Search Engine */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdCatalog) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdBreadcrumb) }}
+      />
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header Breadcrumbs */}
         <div className="text-center max-w-3xl mx-auto mb-10">
