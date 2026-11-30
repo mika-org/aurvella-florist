@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { Plus_Jakarta_Sans, Playfair_Display } from 'next/font/google';
 import './globals.css';
 
@@ -220,6 +221,17 @@ export default function RootLayout({
         suppressHydrationWarning
         className="min-h-screen flex flex-col font-sans antialiased text-[#2D2527] bg-[#FAF8F8]"
       >
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-WV2CD3CW"
+          strategy="afterInteractive"
+        />
+        <Script id="google-analytics" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
         {children}
       </body>
     </html>
